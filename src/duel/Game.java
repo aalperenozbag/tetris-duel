@@ -1,13 +1,15 @@
 package duel;
 
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
 final class Game {
     private static final int[] CLEAR_POINTS = {0, 100, 300, 500, 800};
+    private static final Piece[] PIECES = Piece.values();
 
     private final Supplier<Piece> nextPiece;
     private final Board board = new Board();
+
     private Piece active;
     private int turn;
     private int left;
@@ -17,10 +19,7 @@ final class Game {
     private boolean over;
 
     Game() {
-        Random random = new Random();
-        Piece[] pieces = Piece.values();
-        nextPiece = () -> pieces[random.nextInt(pieces.length)];
-        spawn();
+        this(() -> PIECES[ThreadLocalRandom.current().nextInt(PIECES.length)]);
     }
 
     Game(Supplier<Piece> nextPiece) {
@@ -29,8 +28,9 @@ final class Game {
     }
 
     void move(int distance) {
-        if (!over && board.fits(active, turn, left + distance, top)) {
-            left += distance;
+        int nextLeft = left + distance;
+        if (!over && board.fits(active, turn, nextLeft, top)) {
+            left = nextLeft;
         }
     }
 
@@ -45,6 +45,7 @@ final class Game {
         if (over) {
             return;
         }
+
         if (board.fits(active, turn, left, top + 1)) {
             top++;
             return;
@@ -60,10 +61,13 @@ final class Game {
     Piece at(int x, int y) {
         int localX = x - left;
         int localY = y - top;
-        if (!over && localX >= 0 && localX < active.size && localY >= 0 && localY < active.size
+
+        if (!over && localX >= 0 && localX < active.size
+                && localY >= 0 && localY < active.size
                 && active.occupies(turn, localX, localY)) {
             return active;
         }
+
         return board.at(x, y);
     }
 

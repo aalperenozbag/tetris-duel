@@ -18,6 +18,7 @@ final class Board {
                 if (!piece.occupies(turn, x, y)) {
                     continue;
                 }
+
                 int column = left + x;
                 int row = top + y;
                 if (column < 0 || column >= WIDTH || row < 0 || row >= HEIGHT
@@ -41,17 +42,21 @@ final class Board {
 
     int clearFullRows() {
         int destination = HEIGHT - 1;
+
         for (int source = HEIGHT - 1; source >= 0; source--) {
-            if (!isFull(cells[source])) {
-                System.arraycopy(cells[source], 0, cells[destination], 0, WIDTH);
-                destination--;
+            if (isFull(cells[source])) {
+                continue;
             }
+
+            if (source != destination) {
+                System.arraycopy(cells[source], 0, cells[destination], 0, WIDTH);
+            }
+            destination--;
         }
 
         int cleared = destination + 1;
-        while (destination >= 0) {
-            Arrays.fill(cells[destination], null);
-            destination--;
+        for (int row = 0; row < cleared; row++) {
+            Arrays.fill(cells[row], null);
         }
         return cleared;
     }

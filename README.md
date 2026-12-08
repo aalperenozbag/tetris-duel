@@ -4,7 +4,15 @@ A local block puzzle game built with Java Swing. In the first-week demo (Decembe
 
 ## Running the game
 
-Use JDK 17 or later. The game has no external dependencies. Run these commands from the repository root.
+Use JDK 17 or later. The game has no external runtime dependencies.
+
+### NetBeans
+
+Choose **File → Open Project** and select the repository folder that contains `pom.xml`. In the Projects panel, right-click **Tetris Duel** and choose **Run**. The project's `nbactions.xml` sets `duel.DuelApp` as the entry point for this action.
+
+### Command line
+
+Run these commands from the repository root.
 
 ```sh
 mkdir out
