@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Insets;
@@ -31,6 +30,7 @@ public final class DuelApp {
     private static final Color ACCENT = new Color(0x72E2CA);
     private static final String MENU = "menu";
     private static final String PLAY = "play";
+    private static final int GRAVITY_DELAY_MS = 650;
 
     private final CardLayout layout = new CardLayout();
     private final JPanel cards = new JPanel(layout);
@@ -38,7 +38,7 @@ public final class DuelApp {
     private final JLabel score = label("0", 38, ACCENT);
     private final JLabel lines = label("0", 24, TEXT);
     private final JLabel status = label("Playing", 16, MUTED);
-    private final Timer gravity = new Timer(650, event -> fall());
+    private final Timer gravity = new Timer(GRAVITY_DELAY_MS, event -> fall());
     private Game game;
 
     private void show() {
@@ -59,7 +59,7 @@ public final class DuelApp {
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
         JLabel title = label("Tetris Duel", 48, TEXT);
         JLabel subtitle = label("Single-player demo", 18, MUTED);
-        JButton start = button("Start game", this::start);
+        JButton start = button("Start game", this::startGame);
         title.setAlignmentX(JComponent.CENTER_ALIGNMENT);
         subtitle.setAlignmentX(JComponent.CENTER_ALIGNMENT);
         start.setAlignmentX(JComponent.CENTER_ALIGNMENT);
@@ -94,19 +94,19 @@ public final class DuelApp {
         sidebar.add(Box.createVerticalStrut(22));
         sidebar.add(label("Controls", 18, TEXT));
         sidebar.add(Box.createVerticalStrut(8));
-        sidebar.add(label("A / D    Move", 15, MUTED));
-        sidebar.add(label("W          Rotate", 15, MUTED));
-        sidebar.add(label("S           Soft drop", 15, MUTED));
+        sidebar.add(label("A / D  Move left / right", 15, MUTED));
+        sidebar.add(label("W  Rotate", 15, MUTED));
+        sidebar.add(label("S  Soft drop", 15, MUTED));
+        sidebar.add(label("Esc  Main menu", 15, MUTED));
         sidebar.add(Box.createVerticalGlue());
         sidebar.add(status);
         sidebar.add(Box.createVerticalStrut(12));
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 0));
-        actions.setOpaque(false);
-        actions.setBorder(BorderFactory.createEmptyBorder(0, -7, 0, 0));
+        Box actions = Box.createHorizontalBox();
         actions.setAlignmentX(JComponent.LEFT_ALIGNMENT);
-        actions.add(button("Restart", this::start));
-        actions.add(button("Menu", this::back));
+        actions.add(button("Restart", this::startGame));
+        actions.add(Box.createHorizontalStrut(7));
+        actions.add(button("Menu", this::returnToMenu));
         sidebar.add(actions);
         play.add(sidebar, BorderLayout.EAST);
 
@@ -114,18 +114,18 @@ public final class DuelApp {
         bind(play, KeyEvent.VK_D, "moveRight", () -> move(1));
         bind(play, KeyEvent.VK_W, "rotate", this::rotate);
         bind(play, KeyEvent.VK_S, "fall", this::fall);
-        bind(play, KeyEvent.VK_ESCAPE, "menu", this::back);
+        bind(play, KeyEvent.VK_ESCAPE, "menu", this::returnToMenu);
         return play;
     }
 
-    private void start() {
+    private void startGame() {
         game = new Game();
         layout.show(cards, PLAY);
         refresh();
         gravity.restart();
     }
 
-    private void back() {
+    private void returnToMenu() {
         gravity.stop();
         game = null;
         layout.show(cards, MENU);

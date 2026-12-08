@@ -11,23 +11,32 @@ enum Piece {
     T(0xC499FF, ".#.", "###", "..."),
     Z(0xFF829A, "##.", ".##", "...");
 
-    private final boolean[][][] rotations;
+    private static final int ROTATION_COUNT = 4;
+
     final Color color;
     final int size;
+
+    private final boolean[][][] rotations;
 
     Piece(int rgb, String... rows) {
         color = new Color(rgb);
         size = rows.length;
-        rotations = new boolean[4][size][size];
+        rotations = new boolean[ROTATION_COUNT][size][size];
+
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 rotations[0][y][x] = rows[y].charAt(x) == '#';
             }
         }
+
         for (int turn = 1; turn < rotations.length; turn++) {
+            boolean[][] previous = rotations[turn - 1];
+            boolean[][] current = rotations[turn];
+
+            // Rotate the previous shape 90 degrees clockwise.
             for (int y = 0; y < size; y++) {
                 for (int x = 0; x < size; x++) {
-                    rotations[turn][y][x] = rotations[turn - 1][size - 1 - x][y];
+                    current[y][x] = previous[size - 1 - x][y];
                 }
             }
         }
