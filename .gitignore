@@ -1,0 +1,5 @@
+/out/
+*.class
+.idea/
+*.iml
+/Tetris_Duel_Teslim_EN.pdf
