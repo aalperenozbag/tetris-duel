@@ -3,16 +3,19 @@ package duel;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
-import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Graphics;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
@@ -23,30 +26,39 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 public final class DuelApp {
-    private static final Color BACKGROUND = new Color(0x121827);
-    private static final Color PANEL = new Color(0x1E293C);
-    private static final Color TEXT = new Color(0xF5F7FC);
-    private static final Color MUTED = new Color(0xBEC9DD);
-    private static final Color ACCENT = new Color(0x72E2CA);
+    static final Color BACKGROUND = new Color(0x121827);
+    static final Color PANEL = new Color(0x1E293C);
+    static final Color TEXT = new Color(0xF5F7FC);
+    static final Color MUTED = new Color(0xBEC9DD);
+    static final Color ACCENT = new Color(0x72E2CA);
+
     private static final String MENU = "menu";
     private static final String PLAY = "play";
     private static final int GRAVITY_DELAY_MS = 650;
 
     private final CardLayout layout = new CardLayout();
     private final JPanel cards = new JPanel(layout);
-    private final BoardView boardView = new BoardView();
-    private final JLabel score = label("0", 38, ACCENT);
-    private final JLabel lines = label("0", 24, TEXT);
-    private final JLabel status = label("Playing", 16, MUTED);
-    private final Timer gravity = new Timer(GRAVITY_DELAY_MS, event -> fall());
-    private Game game;
+    private final PlayerPanel playerOne = new PlayerPanel("Player 1",
+            "A / D Move   W Rotate   S Soft drop", "F Hard drop   Q Hold");
+    private final PlayerPanel playerTwo = new PlayerPanel("Player 2",
+            "Left / Right Move   Up Rotate   Down Soft drop", "Enter Hard drop   Shift Hold");
+    private final List<HeldKey> keys = new ArrayList<>();
+    private final Timer gravity = new Timer(GRAVITY_DELAY_MS, event -> tick());
+    private boolean twoPlayers;
 
     private void show() {
         cards.add(menu(), MENU);
         cards.add(playScreen(), PLAY);
+
         JFrame frame = new JFrame("Tetris Duel");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setContentPane(cards);
+        frame.addWindowFocusListener(new WindowAdapter() {
+            @Override
+            public void windowLostFocus(WindowEvent event) {
+                releaseKeys();
+            }
+        });
         frame.pack();
         frame.setResizable(false);
         frame.setLocationRelativeTo(null);
@@ -54,161 +66,163 @@ public final class DuelApp {
     }
 
     private JPanel menu() {
-        JPanel menu = new JPanel();
+        JPanel menu = new JPanel(new BorderLayout());
         menu.setBackground(BACKGROUND);
-        menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
+
+        Box content = Box.createVerticalBox();
         JLabel title = label("Tetris Duel", 48, TEXT);
-        JLabel subtitle = label("Single-player demo", 18, MUTED);
-        JButton start = button("Start game", this::startGame);
         title.setAlignmentX(JComponent.CENTER_ALIGNMENT);
-        subtitle.setAlignmentX(JComponent.CENTER_ALIGNMENT);
-        start.setAlignmentX(JComponent.CENTER_ALIGNMENT);
-        menu.add(Box.createVerticalGlue());
-        menu.add(title);
-        menu.add(Box.createVerticalStrut(12));
-        menu.add(subtitle);
-        menu.add(Box.createVerticalStrut(36));
-        menu.add(start);
-        menu.add(Box.createVerticalGlue());
+        content.add(Box.createVerticalGlue());
+        content.add(title);
+        content.add(Box.createVerticalStrut(24));
+
+        Box buttons = Box.createHorizontalBox();
+        buttons.add(button("Two players", () -> startGame(true)));
+        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(button("One player", () -> startGame(false)));
+        content.add(buttons);
+        content.add(Box.createVerticalGlue());
+        menu.add(content, BorderLayout.CENTER);
         return menu;
     }
 
     private JPanel playScreen() {
-        JPanel play = new JPanel(new BorderLayout(22, 0));
+        JPanel play = new JPanel(new BorderLayout(0, 12));
         play.setBackground(BACKGROUND);
-        play.setBorder(BorderFactory.createEmptyBorder(22, 22, 22, 22));
-        play.add(boardView, BorderLayout.CENTER);
+        play.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
 
-        JPanel sidebar = new JPanel();
-        sidebar.setBackground(PANEL);
-        sidebar.setBorder(BorderFactory.createEmptyBorder(20, 18, 20, 18));
-        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-        sidebar.setPreferredSize(new Dimension(222, 0));
-        sidebar.add(label("PLAYER 1", 14, ACCENT));
-        sidebar.add(Box.createVerticalStrut(22));
-        sidebar.add(label("Score", 16, MUTED));
-        sidebar.add(score);
-        sidebar.add(Box.createVerticalStrut(12));
-        sidebar.add(label("Lines cleared", 16, MUTED));
-        sidebar.add(lines);
-        sidebar.add(Box.createVerticalStrut(22));
-        sidebar.add(label("Controls", 18, TEXT));
-        sidebar.add(Box.createVerticalStrut(8));
-        sidebar.add(label("A / D  Move left / right", 15, MUTED));
-        sidebar.add(label("W  Rotate", 15, MUTED));
-        sidebar.add(label("S  Soft drop", 15, MUTED));
-        sidebar.add(label("Esc  Main menu", 15, MUTED));
-        sidebar.add(Box.createVerticalGlue());
-        sidebar.add(status);
-        sidebar.add(Box.createVerticalStrut(12));
+        JPanel boards = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
+        boards.setOpaque(false);
+        boards.add(playerOne);
+        boards.add(playerTwo);
+        play.add(boards, BorderLayout.CENTER);
 
-        Box actions = Box.createHorizontalBox();
-        actions.setAlignmentX(JComponent.LEFT_ALIGNMENT);
-        actions.add(button("Restart", this::startGame));
-        actions.add(Box.createHorizontalStrut(7));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        actions.setOpaque(false);
+        actions.add(button("Restart", () -> startGame(twoPlayers)));
         actions.add(button("Menu", this::returnToMenu));
-        sidebar.add(actions);
-        play.add(sidebar, BorderLayout.EAST);
+        actions.add(label("Esc  Main menu", 13, MUTED));
+        play.add(actions, BorderLayout.SOUTH);
 
-        bind(play, KeyEvent.VK_A, "moveLeft", () -> move(-1));
-        bind(play, KeyEvent.VK_D, "moveRight", () -> move(1));
-        bind(play, KeyEvent.VK_W, "rotate", this::rotate);
-        bind(play, KeyEvent.VK_S, "fall", this::fall);
-        bind(play, KeyEvent.VK_ESCAPE, "menu", this::returnToMenu);
+        bind(play, KeyEvent.VK_A, true, () -> playerOne.play(game -> game.move(-1)));
+        bind(play, KeyEvent.VK_D, true, () -> playerOne.play(game -> game.move(1)));
+        bind(play, KeyEvent.VK_W, false, () -> playerOne.play(Game::rotate));
+        bind(play, KeyEvent.VK_S, true, () -> playerOne.play(Game::fall));
+        bind(play, KeyEvent.VK_F, false, () -> playerOne.play(Game::hardDrop));
+        bind(play, KeyEvent.VK_Q, false, () -> playerOne.play(Game::hold));
+
+        bind(play, KeyEvent.VK_LEFT, true, () -> playerTwo.play(game -> game.move(-1)));
+        bind(play, KeyEvent.VK_RIGHT, true, () -> playerTwo.play(game -> game.move(1)));
+        bind(play, KeyEvent.VK_UP, false, () -> playerTwo.play(Game::rotate));
+        bind(play, KeyEvent.VK_DOWN, true, () -> playerTwo.play(Game::fall));
+        bind(play, KeyEvent.VK_ENTER, false, () -> playerTwo.play(Game::hardDrop));
+        bind(play, KeyEvent.VK_SHIFT, false, () -> playerTwo.play(Game::hold));
+
+        bind(play, KeyEvent.VK_ESCAPE, false, this::returnToMenu);
         return play;
     }
 
-    private void startGame() {
-        game = new Game();
+    private void startGame(boolean twoPlayers) {
+        releaseKeys();
+        this.twoPlayers = twoPlayers;
+        playerOne.start();
+        playerTwo.setVisible(twoPlayers);
+        if (twoPlayers) {
+            playerTwo.start();
+        } else {
+            playerTwo.clear();
+        }
+
         layout.show(cards, PLAY);
-        refresh();
         gravity.restart();
+    }
+
+    private void tick() {
+        playerOne.play(Game::fall);
+        playerTwo.play(Game::fall);
+        if (!playerOne.isPlaying() && !playerTwo.isPlaying()) {
+            gravity.stop();
+        }
     }
 
     private void returnToMenu() {
         gravity.stop();
-        game = null;
+        releaseKeys();
+        playerOne.clear();
+        playerTwo.clear();
         layout.show(cards, MENU);
     }
 
-    private void move(int distance) {
-        if (game != null) {
-            game.move(distance);
-            refresh();
+    private void bind(JComponent screen, int key, boolean repeat, Runnable action) {
+        HeldKey control = new HeldKey(action, repeat);
+        keys.add(control);
+        // Shift can be held while the other player presses a key.
+        for (int modifiers : new int[]{0, InputEvent.SHIFT_DOWN_MASK}) {
+            addBinding(screen, KeyStroke.getKeyStroke(key, modifiers, false), control::press);
+            addBinding(screen, KeyStroke.getKeyStroke(key, modifiers, true), control::release);
         }
     }
 
-    private void rotate() {
-        if (game != null) {
-            game.rotate();
-            refresh();
-        }
-    }
-
-    private void fall() {
-        if (game != null) {
-            game.fall();
-            refresh();
-        }
-    }
-
-    private void refresh() {
-        score.setText(Integer.toString(game.score()));
-        lines.setText(Integer.toString(game.clearedRows()));
-        status.setText(game.isOver() ? "Game over" : "Playing");
-        if (game.isOver()) {
-            gravity.stop();
-        }
-        boardView.repaint();
-    }
-
-    private static void bind(JComponent component, int key, String action, Runnable run) {
-        component.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .put(KeyStroke.getKeyStroke(key, 0), action);
-        component.getActionMap().put(action, new AbstractAction() {
+    private static void addBinding(JComponent screen, KeyStroke key, Runnable action) {
+        screen.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(key, key);
+        screen.getActionMap().put(key, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent event) {
-                run.run();
+                action.run();
             }
         });
     }
 
-    private static JLabel label(String text, int size, Color color) {
+    private void releaseKeys() {
+        for (HeldKey key : keys) {
+            key.release();
+        }
+    }
+
+    static JLabel label(String text, int size, Color color) {
         JLabel label = new JLabel(text);
         label.setForeground(color);
         label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
         return label;
     }
 
-    private static JButton button(String text, Runnable run) {
+    private static JButton button(String text, Runnable action) {
         JButton button = new JButton(text);
         button.setBackground(ACCENT);
         button.setForeground(BACKGROUND);
         button.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
         button.setMargin(new Insets(8, 12, 8, 12));
-        button.addActionListener(event -> run.run());
+        button.addActionListener(event -> action.run());
         return button;
     }
 
-    private final class BoardView extends JPanel {
-        private static final long serialVersionUID = 1L;
-        private static final int CELL = 25;
-        private static final Color EMPTY_CELL = new Color(0x182234);
+    private static final class HeldKey {
+        private final Runnable action;
+        private final Timer repeat;
+        private boolean pressed;
 
-        BoardView() {
-            setBackground(BACKGROUND);
-            setPreferredSize(new Dimension(Board.WIDTH * CELL, Board.HEIGHT * CELL));
+        HeldKey(Runnable action, boolean repeats) {
+            this.action = action;
+            repeat = repeats ? new Timer(65, event -> action.run()) : null;
+            if (repeat != null) {
+                repeat.setInitialDelay(150);
+            }
         }
 
-        @Override
-        protected void paintComponent(Graphics graphics) {
-            super.paintComponent(graphics);
-            for (int y = 0; y < Board.HEIGHT; y++) {
-                for (int x = 0; x < Board.WIDTH; x++) {
-                    Piece piece = game == null ? null : game.at(x, y);
-                    graphics.setColor(piece == null ? EMPTY_CELL : piece.color);
-                    graphics.fillRoundRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2, 5, 5);
+        void press() {
+            if (!pressed) {
+                pressed = true;
+                action.run();
+                if (repeat != null) {
+                    repeat.start();
                 }
+            }
+        }
+
+        void release() {
+            pressed = false;
+            if (repeat != null) {
+                repeat.stop();
             }
         }
     }

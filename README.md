@@ -1,6 +1,6 @@
 # Tetris Duel
 
-A local block puzzle game built with Java Swing. In the first-week demo (December 3–10), one player places falling pieces on a 10 × 20 board to clear lines.
+A local block puzzle game built with Java Swing. The second-week demo adds a two-player screen with a separate 10 × 20 board for each player. The original one-player option is still available.
 
 ## Running the game
 
@@ -16,20 +16,27 @@ Run these commands from the repository root.
 
 ```sh
 mkdir out
-javac -encoding UTF-8 -d out src/duel/Piece.java src/duel/Board.java src/duel/Game.java src/duel/DuelApp.java
+javac -encoding UTF-8 -d out src/duel/Piece.java src/duel/Board.java src/duel/Game.java src/duel/PlayerPanel.java src/duel/DuelApp.java
 java -cp out duel.DuelApp
 ```
 
-Select **Start game** to begin. On the game screen, **Restart** starts a fresh game and **Menu** returns to the main menu.
+Select **Two players** for the side-by-side demo or **One player** for solo play. **Restart** starts a fresh game in the current mode. **Menu** or **Esc** returns to the main menu.
 
-| Key | Action |
-| --- | --- |
-| A / D | Move left / right |
-| W | Rotate clockwise |
-| S | Move down one cell |
-| Esc | Return to the main menu |
+| Action | Player 1 | Player 2 |
+| --- | --- | --- |
+| Move left / right | A / D | Left / Right |
+| Rotate clockwise | W | Up |
+| Soft drop | S | Down |
+| Hard drop | F | Enter |
+| Hold | Q | Shift |
 
-Pieces fall automatically every 650 ms. A piece locks in place when it can no longer move down. Full rows disappear and the rows above shift down. Clearing 1, 2, 3, or 4 lines at once awards 100, 300, 500, or 800 points, respectively. The game ends when a new piece cannot fit on the board.
+Each player has a score, a line count, a **Hold** slot, and three **Next** previews. Hold stores or swaps one piece per active piece. The ghost outline shows where the active piece will land.
+
+Pieces fall automatically every 650 ms. A piece locks in place when it can no longer move down. Full rows disappear and the rows above shift down. Clearing 1, 2, 3, or 4 lines at once awards 100, 300, 500, or 800 points, respectively. A board stops when its next piece cannot fit.
+
+## Second-week interface
+
+Alperen's scope covers the dual-board layout, simultaneous keyboard input, and the Hold, Ghost, and Next displays. The demo uses the existing single-board game for each player and a separate preview queue per board while the shared sequence and round management are being developed.
 
 ## First-week responsibilities
 
