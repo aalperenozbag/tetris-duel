@@ -11,6 +11,8 @@ final class Game {
     private final Board board = new Board();
 
     private Piece active;
+    private Piece held;
+    private boolean holdUsed;
     private int turn;
     private int left;
     private int top;
@@ -19,12 +21,16 @@ final class Game {
     private boolean over;
 
     Game() {
-        this(() -> PIECES[ThreadLocalRandom.current().nextInt(PIECES.length)]);
+        this(Game::randomPiece);
     }
 
     Game(Supplier<Piece> nextPiece) {
         this.nextPiece = nextPiece;
-        spawn();
+        spawn(nextPiece.get());
+    }
+
+    static Piece randomPiece() {
+        return PIECES[ThreadLocalRandom.current().nextInt(PIECES.length)];
     }
 
     void move(int distance) {
@@ -51,11 +57,53 @@ final class Game {
             return;
         }
 
+        lockAndSpawn();
+    }
+
+    void hardDrop() {
+        if (!over) {
+            top = landingRow();
+            lockAndSpawn();
+        }
+    }
+
+    void hold() {
+        if (over || holdUsed) {
+            return;
+        }
+
+        Piece replacement = held == null ? nextPiece.get() : held;
+        held = active;
+        holdUsed = true;
+        spawn(replacement);
+    }
+
+    Piece heldPiece() {
+        return held;
+    }
+
+    Ghost ghost() {
+        if (over) {
+            return null;
+        }
+        return new Ghost(active, turn, left, landingRow());
+    }
+
+    private int landingRow() {
+        int row = top;
+        while (board.fits(active, turn, left, row + 1)) {
+            row++;
+        }
+        return row;
+    }
+
+    private void lockAndSpawn() {
         board.lock(active, turn, left, top);
         int cleared = board.clearFullRows();
         clearedRows += cleared;
         score += CLEAR_POINTS[cleared];
-        spawn();
+        holdUsed = false;
+        spawn(nextPiece.get());
     }
 
     Piece at(int x, int y) {
@@ -83,11 +131,20 @@ final class Game {
         return over;
     }
 
-    private void spawn() {
-        active = nextPiece.get();
+    private void spawn(Piece piece) {
+        active = piece;
         turn = 0;
         left = (Board.WIDTH - active.size) / 2;
         top = 0;
         over = !board.fits(active, turn, left, top);
+    }
+
+    record Ghost(Piece piece, int turn, int left, int row) {
+        boolean covers(int x, int y) {
+            int localX = x - left;
+            int localY = y - row;
+            return localX >= 0 && localX < piece.size && localY >= 0 && localY < piece.size
+                    && piece.occupies(turn, localX, localY);
+        }
     }
 }
