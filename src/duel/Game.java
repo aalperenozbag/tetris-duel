@@ -1,13 +1,19 @@
 package duel;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
 final class Game {
+    static final int PREVIEW_COUNT = 3;
+
     private static final int[] CLEAR_POINTS = {0, 100, 300, 500, 800};
     private static final Piece[] PIECES = Piece.values();
 
     private final Supplier<Piece> nextPiece;
+    private final Deque<Piece> upcoming = new ArrayDeque<>();
     private final Board board = new Board();
 
     private Piece active;
@@ -29,7 +35,7 @@ final class Game {
         spawn(nextPiece.get());
     }
 
-    static Piece randomPiece() {
+    private static Piece randomPiece() {
         return PIECES[ThreadLocalRandom.current().nextInt(PIECES.length)];
     }
 
@@ -72,7 +78,7 @@ final class Game {
             return;
         }
 
-        Piece replacement = held == null ? nextPiece.get() : held;
+        Piece replacement = held == null ? takeNextPiece() : held;
         held = active;
         holdUsed = true;
         spawn(replacement);
@@ -80,6 +86,17 @@ final class Game {
 
     Piece heldPiece() {
         return held;
+    }
+
+    List<Piece> nextPieces() {
+        while (upcoming.size() < PREVIEW_COUNT) {
+            upcoming.addLast(nextPiece.get());
+        }
+        return List.copyOf(upcoming);
+    }
+
+    private Piece takeNextPiece() {
+        return upcoming.isEmpty() ? nextPiece.get() : upcoming.removeFirst();
     }
 
     Ghost ghost() {
@@ -103,7 +120,7 @@ final class Game {
         clearedRows += cleared;
         score += CLEAR_POINTS[cleared];
         holdUsed = false;
-        spawn(nextPiece.get());
+        spawn(takeNextPiece());
     }
 
     Piece at(int x, int y) {
