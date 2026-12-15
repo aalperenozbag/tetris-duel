@@ -13,6 +13,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -44,7 +45,9 @@ public final class DuelApp {
             "Left / Right Move   Up Rotate   Down Soft drop", "Enter Hard drop   Shift Hold");
     private final List<HeldKey> keys = new ArrayList<>();
     private final Timer gravity = new Timer(GRAVITY_DELAY_MS, event -> tick());
-    private boolean twoPlayers;
+    private final JLabel roundStatus = label("Round 1", 16, TEXT);
+    private final JButton nextRound = button("Next round", this::startNextRound);
+    private DuelMatch match;
 
     private void show() {
         cards.add(menu(), MENU);
@@ -90,6 +93,8 @@ public final class DuelApp {
         JPanel play = new JPanel(new BorderLayout(0, 12));
         play.setBackground(BACKGROUND);
         play.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        roundStatus.setHorizontalAlignment(JLabel.CENTER);
+        play.add(roundStatus, BorderLayout.NORTH);
 
         JPanel boards = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
         boards.setOpaque(false);
@@ -99,24 +104,25 @@ public final class DuelApp {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         actions.setOpaque(false);
-        actions.add(button("Restart", () -> startGame(twoPlayers)));
+        actions.add(nextRound);
+        actions.add(button("Restart", () -> startGame(match != null)));
         actions.add(button("Menu", this::returnToMenu));
         actions.add(label("Esc  Main menu", 13, MUTED));
         play.add(actions, BorderLayout.SOUTH);
 
-        bind(play, KeyEvent.VK_A, true, () -> playerOne.play(game -> game.move(-1)));
-        bind(play, KeyEvent.VK_D, true, () -> playerOne.play(game -> game.move(1)));
-        bind(play, KeyEvent.VK_W, false, () -> playerOne.play(Game::rotate));
-        bind(play, KeyEvent.VK_S, true, () -> playerOne.play(Game::fall));
-        bind(play, KeyEvent.VK_F, false, () -> playerOne.play(Game::hardDrop));
-        bind(play, KeyEvent.VK_Q, false, () -> playerOne.play(Game::hold));
+        bind(play, KeyEvent.VK_A, true, () -> play(playerOne, game -> game.move(-1)));
+        bind(play, KeyEvent.VK_D, true, () -> play(playerOne, game -> game.move(1)));
+        bind(play, KeyEvent.VK_W, false, () -> play(playerOne, Game::rotate));
+        bind(play, KeyEvent.VK_S, true, () -> play(playerOne, Game::fall));
+        bind(play, KeyEvent.VK_F, false, () -> play(playerOne, Game::hardDrop));
+        bind(play, KeyEvent.VK_Q, false, () -> play(playerOne, Game::hold));
 
-        bind(play, KeyEvent.VK_LEFT, true, () -> playerTwo.play(game -> game.move(-1)));
-        bind(play, KeyEvent.VK_RIGHT, true, () -> playerTwo.play(game -> game.move(1)));
-        bind(play, KeyEvent.VK_UP, false, () -> playerTwo.play(Game::rotate));
-        bind(play, KeyEvent.VK_DOWN, true, () -> playerTwo.play(Game::fall));
-        bind(play, KeyEvent.VK_ENTER, false, () -> playerTwo.play(Game::hardDrop));
-        bind(play, KeyEvent.VK_SHIFT, false, () -> playerTwo.play(Game::hold));
+        bind(play, KeyEvent.VK_LEFT, true, () -> play(playerTwo, game -> game.move(-1)));
+        bind(play, KeyEvent.VK_RIGHT, true, () -> play(playerTwo, game -> game.move(1)));
+        bind(play, KeyEvent.VK_UP, false, () -> play(playerTwo, Game::rotate));
+        bind(play, KeyEvent.VK_DOWN, true, () -> play(playerTwo, Game::fall));
+        bind(play, KeyEvent.VK_ENTER, false, () -> play(playerTwo, Game::hardDrop));
+        bind(play, KeyEvent.VK_SHIFT, false, () -> play(playerTwo, Game::hold));
 
         bind(play, KeyEvent.VK_ESCAPE, false, this::returnToMenu);
         return play;
@@ -124,24 +130,73 @@ public final class DuelApp {
 
     private void startGame(boolean twoPlayers) {
         releaseKeys();
-        this.twoPlayers = twoPlayers;
-        playerOne.start();
+        match = twoPlayers ? new DuelMatch() : null;
         playerTwo.setVisible(twoPlayers);
         if (twoPlayers) {
-            playerTwo.start();
+            showRound();
         } else {
+            playerOne.start(new Game());
             playerTwo.clear();
+            roundStatus.setVisible(false);
+            nextRound.setVisible(false);
         }
 
         layout.show(cards, PLAY);
         gravity.restart();
     }
 
+    private void startNextRound() {
+        if (match != null && match.result() != DuelMatch.Result.PLAYING) {
+            releaseKeys();
+            match.nextRound();
+            showRound();
+            gravity.restart();
+        }
+    }
+
+    private void showRound() {
+        playerOne.start(match.first());
+        playerTwo.start(match.second());
+        updateRoundStatus();
+        roundStatus.setVisible(true);
+    }
+
+    private void updateRoundStatus() {
+        String result = switch (match.result()) {
+            case PLAYING -> "";
+            case PLAYER_ONE -> "   |   Player 1 wins";
+            case PLAYER_TWO -> "   |   Player 2 wins";
+            case DRAW -> "   |   Draw";
+        };
+        roundStatus.setText("Round " + match.round() + "   |   Wins (P1–P2) "
+                + match.firstWins() + "–" + match.secondWins() + result);
+        nextRound.setVisible(match.result() != DuelMatch.Result.PLAYING);
+    }
+
+    private void play(PlayerPanel player, Consumer<Game> action) {
+        if (match == null || match.result() == DuelMatch.Result.PLAYING) {
+            player.play(action);
+            checkRound();
+        }
+    }
+
     private void tick() {
         playerOne.play(Game::fall);
         playerTwo.play(Game::fall);
-        if (!playerOne.isPlaying() && !playerTwo.isPlaying()) {
+        checkRound();
+    }
+
+    private void checkRound() {
+        if (match != null) {
+            match.checkRound();
+            if (match.result() != DuelMatch.Result.PLAYING) {
+                gravity.stop();
+                releaseKeys();
+                updateRoundStatus();
+            }
+        } else if (!playerOne.isPlaying()) {
             gravity.stop();
+            releaseKeys();
         }
     }
 
@@ -150,6 +205,7 @@ public final class DuelApp {
         releaseKeys();
         playerOne.clear();
         playerTwo.clear();
+        match = null;
         layout.show(cards, MENU);
     }
 
@@ -213,7 +269,7 @@ public final class DuelApp {
             if (!pressed) {
                 pressed = true;
                 action.run();
-                if (repeat != null) {
+                if (pressed && repeat != null) {
                     repeat.start();
                 }
             }

@@ -4,8 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -15,13 +13,11 @@ import javax.swing.JPanel;
 
 final class PlayerPanel extends JPanel {
     private static final long serialVersionUID = 1L;
-    private static final int PREVIEW_COUNT = 3;
     private static final Color EMPTY_CELL = new Color(0x182234);
 
-    private final Deque<Piece> next = new ArrayDeque<>();
     private final BoardView board = new BoardView();
     private final PiecePreview hold = new PiecePreview("Hold");
-    private final PiecePreview[] previews = new PiecePreview[PREVIEW_COUNT];
+    private final PiecePreview[] previews = new PiecePreview[Game.PREVIEW_COUNT];
     private final JLabel score = DuelApp.label("Score  0", 19, DuelApp.TEXT);
     private final JLabel lines = DuelApp.label("Lines  0", 15, DuelApp.MUTED);
     private final JLabel status = DuelApp.label("Playing", 15, DuelApp.ACCENT);
@@ -62,24 +58,13 @@ final class PlayerPanel extends JPanel {
         return sidebar;
     }
 
-    void start() {
-        next.clear();
-        for (int i = 0; i < PREVIEW_COUNT; i++) {
-            next.addLast(Game.randomPiece());
-        }
-        game = new Game(this::takeNextPiece);
+    void start(Game game) {
+        this.game = game;
         refresh();
-    }
-
-    private Piece takeNextPiece() {
-        Piece piece = next.removeFirst();
-        next.addLast(Game.randomPiece());
-        return piece;
     }
 
     void clear() {
         game = null;
-        next.clear();
     }
 
     boolean isPlaying() {
@@ -99,7 +84,7 @@ final class PlayerPanel extends JPanel {
         status.setText(game.isOver() ? "Game over" : "Playing");
         hold.showPiece(game.heldPiece());
         int index = 0;
-        for (Piece piece : next) {
+        for (Piece piece : game.nextPieces()) {
             previews[index++].showPiece(piece);
         }
         board.repaint();
