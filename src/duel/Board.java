@@ -61,6 +61,19 @@ final class Board {
         return cleared;
     }
 
+    // Return false if a locked cell would be pushed beyond the top edge.
+    boolean addGarbage(int hole) {
+        for (Piece cell : cells[0]) {
+            if (cell != null) return false;
+        }
+        for (int y = 0; y < HEIGHT - 1; y++) {
+            System.arraycopy(cells[y + 1], 0, cells[y], 0, WIDTH);
+        }
+        Arrays.fill(cells[HEIGHT - 1], Piece.GARBAGE);
+        cells[HEIGHT - 1][hole] = null;
+        return true;
+    }
+
     private boolean isFull(Piece[] row) {
         for (Piece cell : row) {
             if (cell == null) {

@@ -1,53 +1,99 @@
 # Tetris Duel
 
-A local block puzzle game built with Java Swing. The second-week demo adds a two-player screen with a separate 10 × 20 board for each player. The original one-player option is still available.
+A local competitive block puzzle built in Java Swing for the Visual Programming course.
+Team: Amine Açar (1031510020) and Ali Alperen Özbağ (1031510015).
 
-## Running the game
+## Run
 
-Use JDK 17 or later. The game has no external runtime dependencies.
+Install JDK 17 or newer. In NetBeans, choose **File → Open Project**, select this
+directory (the one containing `pom.xml`), then right-click the project and choose
+**Run**. The entry point remains `duel.DuelApp`.
 
-### NetBeans
-
-Choose **File → Open Project** and select the repository folder that contains `pom.xml`. In the Projects panel, right-click **Tetris Duel** and choose **Run**. The project's `nbactions.xml` sets `duel.DuelApp` as the entry point for this action.
-
-### Command line
-
-Run these commands from the repository root.
+No external runtime libraries are required. Alternatively, from the repository root
+with a JDK on PATH:
 
 ```sh
 mkdir out
-javac -encoding UTF-8 -d out src/duel/Piece.java src/duel/Board.java src/duel/PieceSequence.java src/duel/Game.java src/duel/DuelMatch.java src/duel/PlayerPanel.java src/duel/DuelApp.java
+javac -encoding UTF-8 -d out src/duel/*.java
 java -cp out duel.DuelApp
 ```
 
-Select **Two players** for the side-by-side demo or **One player** for solo play. In a duel, **Next round** opens fresh boards and keeps the win totals. **Restart** starts over from round one. **Menu** or **Esc** returns to the main menu.
+With Maven: `mvn clean package`, then `java -jar target/tetris-duel-1.0-SNAPSHOT.jar`.
+
+## Play
+
+The home screen has three navigation actions: Play, How to play, and Exit. Play opens the three-mode chooser. All modes are local two-player
+duels. Select a mode, then click Start round when both players are ready.
+The timer and movement are disabled until then.
 
 | Action | Player 1 | Player 2 |
 | --- | --- | --- |
-| Move left / right | A / D | Left / Right |
-| Rotate clockwise | W | Up |
+| Move | A / D | Left / Right |
+| Rotate | W | Up |
 | Soft drop | S | Down |
 | Hard drop | F | Enter |
 | Hold | Q | Shift |
+| Pause / resume | P | P |
+| Return to menu | Esc | Esc |
 
-Each player has a score, a line count, a **Hold** slot, and three **Next** previews. Hold stores or swaps one piece per active piece. The ghost outline shows where the active piece will land.
+Both players receive the same shuffled seven-piece sequence using independent
+cursors. The boards, scores, Hold slots and preview queues remain independent.
+The ghost shows the landing position. Hold is limited to once per active piece.
+Wall kicks try offsets 0, -1, +1, -2, +2. A grounded piece locks after 350 ms
+unless it becomes airborne; hard drop locks immediately.
 
-Pieces fall automatically every 650 ms. A piece locks in place when it can no longer move down. Full rows disappear and the rows above shift down. Clearing 1, 2, 3, or 4 lines at once awards 100, 300, 500, or 800 points, respectively. In a duel, the round ends when a player runs out of space for their next piece. If both run out of space on the same gravity tick, the round is a draw.
-
-## Second-week demo
-
-| Assigned to | Demo scope |
+| Mode | Rules |
 | --- | --- |
-| Amine | Separate player states, a shared seven-piece sequence, and round management |
-| Alperen | Side-by-side boards, simultaneous keyboard input, and the Hold, Ghost, and Next displays |
+| Easy | No attacks; speed increases each ten cleared lines |
+| Battle | Garbage attacks and cancellation; last player standing wins |
+| Master Battle | Battle with a faster start, increasing speed, combo bonus; first to two wins, up to three rounds |
 
-Each shuffled bag contains one of every piece. Both players draw from the same sequence at their own pace. Their boards, scores, and Hold slots are independent.
+Each player clears 1/2/3/4 rows for 100/300/500/800 points and (in attack modes)
+sends 0/1/2/4 rows. Master adds one attack for consecutive clearing locks after
+the first. A non-clearing lock resets the combo. Incoming rows first cancel
+against the player's outgoing attack; the surplus is sent to the opponent.
+Uncancelled rows are applied after the receiving player locks a piece, before
+the next piece spawns. Each gray row has one randomly chosen hole. Overflow or
+a blocked spawn loses the round.
 
-## First-week responsibilities
+A common 20 ms Swing timer updates both players. It collects both players'
+inputs, advances gravity, calculates each attack, cancels prior queued rows,
+then sends and applies remaining garbage before checking round results.
+Two losses in the same tick are a draw. In Master Battle, two wins end the
+match early; if neither reaches two wins after three rounds, the match is a draw.
+Restart resets the match; Next round preserves Master win totals. Pause stops
+the shared clock. Losing window focus automatically pauses active play.
+Only Battle and Master show incoming attacks; only Master shows combos and
+round wins. Easy shows the level and no attack indicators.
+Scores, cleared lines and round wins are kept only during the current match.
+There is no player account or persistent match history.
 
-| Assigned to | Demo scope |
-| --- | --- |
-| Amine | Seven piece shapes, gravity, rotation, collision detection, and line clearing |
-| Alperen | Main menu, single-board rendering, keyboard controls, and score panel |
+## Structure
 
-`Piece` defines the shapes and their rotations. `Board` manages locked cells and clears full rows. `Game` tracks the active piece and the score. `DuelApp` connects the game engine to the interface using a Swing timer and key bindings.
+- `Piece` / `PieceSequence`: shapes, rotations and shared seven-piece bags
+- `Board`: collision checks, row clearing, obstacle-row insertion and overflow
+- `Game`: independent player state, movement, scoring, holds, gravity, lock delay
+- `GameMode`: attack, combo and speed policies
+- `DuelMatch`: attack queues, simultaneous resolution, rounds and results
+- `DuelApp`: screen navigation, shared timer and key bindings
+- `PlayerPanel`: drawing, previews, score, attack indicators and visual feedback
+
+## Tests
+
+Run the standalone regression checks with JDK 17+ (no test library required):
+
+```sh
+mkdir out
+javac -encoding UTF-8 -d out src/duel/*.java tests/duel/EngineTests.java
+java -Djava.awt.headless=true -cp out duel.EngineTests
+```
+
+On PowerShell, if wildcards are not expanded by your JDK, use:
+
+```powershell
+New-Item -ItemType Directory -Force out | Out-Null
+javac -encoding UTF-8 -d out (Get-ChildItem src/duel/*.java).FullName tests/duel/EngineTests.java
+java -Djava.awt.headless=true -cp out duel.EngineTests
+```
+
+See `tests/MANUAL_TESTS.md` for the final NetBeans and physical keyboard checks.

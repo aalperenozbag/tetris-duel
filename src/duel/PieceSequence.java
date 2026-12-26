@@ -16,7 +16,7 @@ final class PieceSequence {
             @Override
             public Piece get() {
                 if (index == pieces.size()) {
-                    List<Piece> bag = new ArrayList<>(Arrays.asList(Piece.values()));
+                    List<Piece> bag = new ArrayList<>(Arrays.asList(Piece.playable()));
                     Collections.shuffle(bag);
                     pieces.addAll(bag);
                 }
