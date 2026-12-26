@@ -13,7 +13,7 @@ final class DuelMatch {
     private int round, firstWins, secondWins;
     private Result result = Result.PLAYING;
 
-    DuelMatch() { this(GameMode.CLASSIC); }
+    DuelMatch() { this(GameMode.EASY); }
     DuelMatch(GameMode mode) { this(mode, new Random()); }
     DuelMatch(GameMode mode, Random random) {
         this.mode = mode;

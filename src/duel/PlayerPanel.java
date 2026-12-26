@@ -26,13 +26,14 @@ final class PlayerPanel extends JPanel {
     private final JLabel combo = DuelApp.label("Combo 0", 12, DuelApp.ACCENT);
     private final JLabel notice = DuelApp.label(" ", 13, DuelApp.GOLD);
     private Game game;
-    private boolean paused;
+    private String overlay = "";
+    private Color overlayColor = DuelApp.TEXT;
     private int pending;
 
-    PlayerPanel(String name, String moveKeys, String dropKeys) {
+    PlayerPanel(String name, String moveKeys, String dropKeys, Color accent) {
         super(new BorderLayout(10, 8));
         setBackground(DuelApp.BACKGROUND);
-        add(DuelApp.label(name, 19, DuelApp.ACCENT), BorderLayout.NORTH);
+        add(DuelApp.label(name, 21, accent), BorderLayout.NORTH);
         add(board, BorderLayout.CENTER);
         add(sidebar(), BorderLayout.EAST);
 
@@ -48,47 +49,69 @@ final class PlayerPanel extends JPanel {
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(DuelApp.PANEL);
         sidebar.setBorder(BorderFactory.createEmptyBorder(12, 10, 12, 10));
-        sidebar.setPreferredSize(new Dimension(140, 0));
+        sidebar.setPreferredSize(new Dimension(152, 0));
         sidebar.add(score);
         sidebar.add(lines);
         sidebar.add(level);
         sidebar.add(incoming);
         sidebar.add(attack);
         sidebar.add(combo);
-        sidebar.add(Box.createVerticalStrut(15));
+        sidebar.add(Box.createVerticalStrut(10));
         sidebar.add(DuelApp.label("Hold", 15, DuelApp.TEXT));
         sidebar.add(hold);
-        sidebar.add(Box.createVerticalStrut(12));
+        sidebar.add(Box.createVerticalStrut(8));
         sidebar.add(DuelApp.label("Next", 15, DuelApp.TEXT));
         for (int i = 0; i < previews.length; i++) {
             previews[i] = new PiecePreview("Next " + (i + 1));
             sidebar.add(previews[i]);
         }
         sidebar.add(Box.createVerticalGlue());
+        status.setPreferredSize(new Dimension(132, 20));
+        status.setMinimumSize(new Dimension(132, 20));
+        status.setMaximumSize(new Dimension(132, 20));
         sidebar.add(status);
         return sidebar;
     }
 
     void start(Game game) {
         this.game = game;
+        overlay = "";
         refresh(0);
     }
 
     void clear() {
         game = null;
-        paused = false;
+        overlay = "";
         pending = 0;
         board.repaint();
     }
 
-    void setPaused(boolean paused) { this.paused = paused; board.repaint(); }
+    void setRoundState(boolean ready, boolean paused, DuelMatch.Result result, int player) {
+        overlayColor = DuelApp.TEXT;
+        if (ready) {
+            overlay = "READY";
+            status.setText("Ready");
+        } else if (paused) {
+            overlay = "PAUSED";
+            status.setText("Paused");
+        } else if (result != DuelMatch.Result.PLAYING) {
+            boolean win = player == 1 ? result == DuelMatch.Result.PLAYER_ONE : result == DuelMatch.Result.PLAYER_TWO;
+            overlay = result == DuelMatch.Result.DRAW ? "DRAW" : win ? "WINNER" : "ROUND OVER";
+            overlayColor = win ? DuelApp.ACCENT : result == DuelMatch.Result.DRAW ? DuelApp.GOLD : DuelApp.RED;
+            status.setText(result == DuelMatch.Result.DRAW ? "Draw" : win ? "Winner!" : "Round over");
+        } else {
+            overlay = "";
+            status.setText("Playing");
+        }
+        board.repaint();
+    }
     void refresh(int pending) {
         if (game == null) return;
         this.pending = pending;
-        level.setText("Level " + game.level() + " · " + game.gravityDelay() + "ms");
+        level.setText("Level  " + game.level());
         incoming.setText("Incoming  " + pending);
         attack.setText("Sent " + game.sent() + " | Blocked " + game.cancelled());
-        combo.setText("Combo " + game.combo());
+        combo.setText("Combo  " + game.combo() + (game.combo() >= 2 ? "  +1" : ""));
         notice.setText(game.notice().isEmpty() ? " " : game.notice());
         score.setText("Score  " + game.score());
         lines.setText("Lines  " + game.clearedRows());
@@ -104,7 +127,7 @@ final class PlayerPanel extends JPanel {
 
     private final class BoardView extends JPanel {
         private static final long serialVersionUID = 1L;
-        private static final int CELL = 21;
+        private static final int CELL = 19;
 
         BoardView() {
             setBackground(DuelApp.BACKGROUND);
@@ -137,12 +160,13 @@ final class PlayerPanel extends JPanel {
                 int height = Math.min(Board.HEIGHT, pending) * CELL;
                 graphics.fillRect(0, Board.HEIGHT * CELL - height, 3, height);
             }
-            if (paused) {
+            if (!overlay.isEmpty()) {
                 graphics.setColor(new Color(0, 0, 0, 165));
                 graphics.fillRect(0, 0, getWidth(), getHeight());
-                graphics.setColor(DuelApp.TEXT);
-                graphics.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 22));
-                graphics.drawString("PAUSED", (getWidth() - 92) / 2, getHeight() / 2);
+                graphics.setColor(overlayColor);
+                graphics.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 20));
+                int w = graphics.getFontMetrics().stringWidth(overlay);
+                graphics.drawString(overlay, (getWidth() - w) / 2, getHeight() / 2);
             }
         }
     }
@@ -156,7 +180,7 @@ final class PlayerPanel extends JPanel {
         PiecePreview(String name) {
             this.name = name;
             setBackground(DuelApp.BACKGROUND);
-            Dimension size = new Dimension(116, 43);
+            Dimension size = new Dimension(116, 38);
             setPreferredSize(size);
             setMaximumSize(size);
             setAlignmentX(LEFT_ALIGNMENT);

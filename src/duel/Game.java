@@ -21,8 +21,6 @@ final class Game {
     private int flashMs;
     private String notice = "";
 
-    Game() { this(new PieceSequence().playerPieces(), GameMode.SOLO); }
-    Game(Supplier<Piece> nextPiece) { this(nextPiece, GameMode.CLASSIC); }
     Game(Supplier<Piece> nextPiece, GameMode mode) {
         this.nextPiece = nextPiece;
         this.mode = mode;
@@ -135,6 +133,7 @@ final class Game {
     int sent() { return sent; }
     int cancelled() { return cancelled; }
     int received() { return received; }
+    GameMode mode() { return mode; }
     int level() { return mode.level(clearedRows); }
     int gravityDelay() { return mode.gravityDelay(clearedRows); }
     String notice() { return flashMs > 0 ? notice : ""; }

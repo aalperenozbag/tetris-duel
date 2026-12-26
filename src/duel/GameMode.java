@@ -1,8 +1,7 @@
 package duel;
 
 enum GameMode {
-    SOLO("Solo practice", false, false, 650, true),
-    CLASSIC("Classic Duel", false, false, 650, true),
+    EASY("Easy", false, false, 650, true),
     BATTLE("Battle", true, false, 650, false),
     MASTER("Master Battle", true, true, 450, true);
 
