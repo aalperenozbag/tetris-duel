@@ -47,9 +47,14 @@ final class Game {
     }
 
     void rotate() {
+        if (over) return;
         int nextTurn = (turn + 1) % 4;
-        if (!over && board.fits(active, nextTurn, left, top)) {
-            turn = nextTurn;
+        for (int offset : new int[]{0, -1, 1, -2, 2}) {
+            if (board.fits(active, nextTurn, left + offset, top)) {
+                turn = nextTurn;
+                left += offset;
+                return;
+            }
         }
     }
 
