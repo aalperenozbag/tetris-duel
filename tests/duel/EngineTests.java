@@ -151,6 +151,120 @@ public final class EngineTests {
             if (i < 2) draw.nextRound();
         }
         check(draw.matchOver() && draw.matchResult() == DuelMatch.Result.DRAW, "three drawn rounds");
+        // Construct the real Swing components and perform layout/paint in headless mode.
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                PlayerPanel panel = new PlayerPanel("PLAYER 1", "A / D Move", "F Hard drop", DuelApp.ACCENT);
+                panel.start(new Game(new PieceSequence().playerPieces(), GameMode.BATTLE)); panel.refresh(4); panel.setSize(panel.getPreferredSize());
+                layout(panel);
+                BufferedImage image = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_RGB);
+                Graphics2D graphics = image.createGraphics(); panel.paint(graphics); graphics.dispose();
+                check(image.getWidth() > 250 && image.getHeight() > 400, "Swing panel rendered");
+                if (args.length > 0) ImageIO.write(image, "png", new File(args[0]));
+                panel.setRoundState(false, true, DuelMatch.Result.PLAYING, 1); panel.clear();
+                DuelApp nav = new DuelApp();
+                call(nav, "buildScreens", new Class<?>[0]);
+                javax.swing.JPanel cards = (javax.swing.JPanel) get(nav, "cards");
+                check(cards.getComponentCount() == 4, "all four screens created");
+                cards.setSize(cards.getPreferredSize()); layout(cards);
+                check(buttons(cards.getComponent(0)).equals(java.util.List.of("Play", "How to play", "Exit")), "simple main menu");
+                findButton(cards.getComponent(0), "Play").doClick(0);
+                check(cards.getComponent(1).isVisible(), "Play opens mode chooser");
+                findButton(cards.getComponent(1), "Back").doClick(0);
+                check(cards.getComponent(0).isVisible(), "Back returns home");
+                findButton(cards.getComponent(0), "How to play").doClick(0);
+                check(cards.getComponent(2).isVisible(), "help opens");
+                findButton(cards.getComponent(2), "Back").doClick(0);
+                check(cards.getComponent(0).isVisible(), "help back returns home");
+                check(findButton(cards.getComponent(0), "Statistics") == null, "no statistics screen");
+                for (String name : new String[]{"menu", "modes", "help"}) {
+                    call(nav, "navigate", new Class<?>[]{String.class}, name);
+                    layout(cards);
+                    if (args.length > 1) render(cards, new File(args[1], name + ".png"));
+                }
+                check(buttons(cards.getComponent(1)).equals(java.util.List.of("Play", "Play", "Play", "Back")), "mode chooser contains three play actions");
+                for (GameMode mode : GameMode.values()) {
+                    call(nav, "startGame", new Class<?>[]{GameMode.class}, mode);
+                    layout(cards);
+                    if (args.length > 1) render(cards, new File(args[1], mode.name().toLowerCase() + ".png"));
+                    call(nav, "beginRound", new Class<?>[0]);
+                    ((javax.swing.Timer) get(nav, "clock")).stop();
+                    layout(cards);
+                    if (args.length > 1) render(cards, new File(args[1], mode.name().toLowerCase() + "-playing.png"));
+                }
+                call(nav, "returnToMenu", new Class<?>[0]);
+                // Exercise the real key bindings and EDT clock without requiring a physical display.
+                DuelApp app = new DuelApp();
+                javax.swing.JComponent screen = (javax.swing.JComponent) call(app, "playScreen", new Class<?>[0]);
+                call(app, "startGame", new Class<?>[]{GameMode.class}, GameMode.MASTER);
+                check((boolean) get(app, "ready"), "ready screen before gravity");
+                PlayerPanel currentPanel = (PlayerPanel) get(app, "playerOne");
+                check("READY".equals(get(currentPanel, "overlay")), "ready overlay");
+                call(app, "beginRound", new Class<?>[0]);
+                check("".equals(get(currentPanel, "overlay")), "start removes overlay");
+                javax.swing.Timer clock = (javax.swing.Timer) get(app, "clock");
+                clock.stop();
+                DuelMatch m = (DuelMatch) get(app, "match");
+                int x1 = (int) get(m.first(), "left"), x2 = (int) get(m.second(), "left");
+                press(screen, java.awt.event.KeyEvent.VK_A, 0, false);
+                press(screen, java.awt.event.KeyEvent.VK_RIGHT, java.awt.event.InputEvent.SHIFT_DOWN_MASK, false);
+                call(app, "tick", new Class<?>[0]);
+                check((int) get(m.first(), "left") == x1 - 1 && (int) get(m.second(), "left") == x2 + 1,
+                        "same-tick keyboard movement");
+                press(screen, java.awt.event.KeyEvent.VK_A, 0, true);
+                press(screen, java.awt.event.KeyEvent.VK_RIGHT, java.awt.event.InputEvent.SHIFT_DOWN_MASK, true);
+                press(screen, java.awt.event.KeyEvent.VK_F, 0, false);
+                press(screen, java.awt.event.KeyEvent.VK_ENTER, 0, false);
+                call(app, "tick", new Class<?>[0]);
+                check(!m.first().locked() && !m.second().locked(), "hard drops resolved in same tick");
+                boolean bottom = false;
+                for (int x = 0; x < Board.WIDTH; x++) bottom |= m.first().at(x, 19) != null;
+                check(bottom, "hard drop placed a block");
+                call(app, "togglePause", new Class<?>[0]);
+                check((boolean) get(app, "paused") && !clock.isRunning(), "paused clock");
+                check("PAUSED".equals(get(currentPanel, "overlay")), "pause overlay");
+                int pausedTop = (int) get(m.first(), "top");
+                call(app, "tick", new Class<?>[0]);
+                check((int) get(m.first(), "top") == pausedTop, "paused game frozen");
+                call(app, "togglePause", new Class<?>[0]); clock.stop();
+                check(!(boolean) get(app, "paused"), "resume");
+                check("".equals(get(currentPanel, "overlay")), "resume clears overlay");
+                call(app, "startGame", new Class<?>[]{GameMode.class}, GameMode.BATTLE); clock.stop();
+                DuelMatch restarted = (DuelMatch) get(app, "match");
+                check(restarted != m && restarted.round() == 1 && restarted.pendingFirst() == 0, "restart clears state");
+                check((boolean) get(app, "ready") && !clock.isRunning(), "restart waits for both players");
+                check(GameMode.values().length == 3, "exactly three duel modes");
+                PlayerPanel firstPanel = (PlayerPanel) get(app, "playerOne");
+                check(((javax.swing.JLabel) get(firstPanel, "incoming")).isVisible()
+                        && !((javax.swing.JLabel) get(firstPanel, "combo")).isVisible(), "Battle displays attacks but not combo");
+                call(app, "startGame", new Class<?>[]{GameMode.class}, GameMode.EASY);
+                check(!((javax.swing.JLabel) get(firstPanel, "incoming")).isVisible()
+                        && !((javax.swing.JLabel) get(firstPanel, "combo")).isVisible(), "Easy hides attack and combo");
+                call(app, "startGame", new Class<?>[]{GameMode.class}, GameMode.MASTER);
+                check(((javax.swing.JLabel) get(firstPanel, "incoming")).isVisible()
+                        && ((javax.swing.JLabel) get(firstPanel, "combo")).isVisible(), "Master shows both attack and combo");
+                call(app, "beginRound", new Class<?>[0]); clock.stop();
+                DuelMatch current = (DuelMatch) get(app, "match");
+                set(current.second(), "over", true);
+                call(app, "tick", new Class<?>[0]);
+                check(((javax.swing.JButton) get(app, "nextRound")).isVisible(), "next round available");
+                call(app, "startNextRound", new Class<?>[0]);
+                check(current.round() == 2 && current.firstWins() == 1 && (boolean) get(app, "ready"), "round two waits for ready");
+
+                call(app, "startGame", new Class<?>[]{GameMode.class}, GameMode.EASY);
+                call(app, "beginRound", new Class<?>[0]); clock.stop();
+                DuelMatch easyMatch = (DuelMatch) get(app, "match");
+                set(easyMatch.second(), "over", true);
+                call(app, "tick", new Class<?>[0]); call(app, "tick", new Class<?>[0]);
+                check(easyMatch.matchOver() && easyMatch.matchResult() == DuelMatch.Result.PLAYER_ONE
+                        && easyMatch.firstWins() == 1 && !clock.isRunning(), "completed match stops once");
+                check(((javax.swing.JButton) get(app, "restart")).getText().equals("Play again"), "finished match offers replay");
+                check("WINNER".equals(get(firstPanel, "overlay")), "winner overlay");
+                call(app, "returnToMenu", new Class<?>[0]);
+                check(get(app, "mode") == null && !clock.isRunning(), "menu stops clock");
+
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
         System.out.println("PASS: " + checks + " checks");
     }
     private static javax.swing.JButton findButton(java.awt.Component c, String name) {
