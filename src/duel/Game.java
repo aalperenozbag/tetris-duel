@@ -138,6 +138,7 @@ final class Game {
     int level() { return mode.level(clearedRows); }
     int gravityDelay() { return mode.gravityDelay(clearedRows); }
     String notice() { return flashMs > 0 ? notice : ""; }
+    int flashMs() { return flashMs; }
     boolean isOver() { return over; }
     private void spawn(Piece piece) {
         active = piece;

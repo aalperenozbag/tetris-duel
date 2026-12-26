@@ -62,8 +62,24 @@ public final class DuelApp {
         addMode(content, GameMode.BATTLE, "Clear multiple rows to send obstacles · defend by clearing");
         addMode(content, GameMode.MASTER, "Faster play · combos · first to two wins in up to three rounds");
         addMode(content, GameMode.SOLO, "Practice your moves without an opponent");
+        JButton help = button("How to play", this::showHelp);
+        help.setAlignmentX(Component.CENTER_ALIGNMENT);
+        content.add(help);
         menu.add(content);
         return menu;
+    }
+    private void showHelp() {
+        JOptionPane.showMessageDialog(cards,
+                "Move and rotate the colored blocks to fill a whole row.\n"
+                + "A completed row disappears! Try to keep your board clear.\n\n"
+                + "Classic: survive longer than your opponent.\n"
+                + "Battle: clear 2 / 3 / 4 rows to send 1 / 2 / 4 gray rows.\n"
+                + "Clear rows to cancel incoming gray rows before they arrive.\n"
+                + "Master: consecutive successful clears give one bonus attack.\n"
+                + "Win two rounds out of up to three.\n\n"
+                + "Hold saves one piece; the outline shows where it will land.\n"
+                + "Use the controls under your board. Press P to pause.",
+                "How to play", JOptionPane.INFORMATION_MESSAGE);
     }
     private void addMode(JPanel content, GameMode gameMode, String description) {
         JButton choice = button(gameMode.title, () -> startGame(gameMode));

@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
-import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -77,17 +76,9 @@ final class PlayerPanel extends JPanel {
 
     void clear() {
         game = null;
-    }
-
-    boolean isPlaying() {
-        return game != null && !game.isOver();
-    }
-
-    void play(Consumer<Game> action) {
-        if (isPlaying()) {
-            action.accept(game);
-            refresh(0);
-        }
+        paused = false;
+        pending = 0;
+        board.repaint();
     }
 
     void setPaused(boolean paused) { this.paused = paused; board.repaint(); }
@@ -134,6 +125,12 @@ final class PlayerPanel extends JPanel {
                         graphics.drawRoundRect(x * CELL + 4, y * CELL + 4, CELL - 9, CELL - 9, 4, 4);
                     }
                 }
+            }
+            if (game != null && game.flashMs() > 0) {
+                int alpha = Math.min(180, game.flashMs() * 180 / 1100);
+                graphics.setColor(new Color(114, 226, 202, alpha));
+                graphics.drawRect(0, 0, Board.WIDTH * CELL - 1, Board.HEIGHT * CELL - 1);
+                graphics.drawRect(1, 1, Board.WIDTH * CELL - 3, Board.HEIGHT * CELL - 3);
             }
             if (pending > 0) {
                 graphics.setColor(DuelApp.GOLD);
