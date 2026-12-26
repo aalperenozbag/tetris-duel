@@ -21,7 +21,14 @@ final class PlayerPanel extends JPanel {
     private final JLabel score = DuelApp.label("Score  0", 19, DuelApp.TEXT);
     private final JLabel lines = DuelApp.label("Lines  0", 15, DuelApp.MUTED);
     private final JLabel status = DuelApp.label("Playing", 15, DuelApp.ACCENT);
+    private final JLabel level = DuelApp.label("Level 1", 13, DuelApp.MUTED);
+    private final JLabel incoming = DuelApp.label("Incoming  0", 14, DuelApp.GOLD);
+    private final JLabel attack = DuelApp.label("Sent 0 | Blocked 0", 11, DuelApp.MUTED);
+    private final JLabel combo = DuelApp.label("Combo 0", 12, DuelApp.ACCENT);
+    private final JLabel notice = DuelApp.label(" ", 13, DuelApp.GOLD);
     private Game game;
+    private boolean paused;
+    private int pending;
 
     PlayerPanel(String name, String moveKeys, String dropKeys) {
         super(new BorderLayout(10, 8));
@@ -33,6 +40,7 @@ final class PlayerPanel extends JPanel {
         Box controls = Box.createVerticalBox();
         controls.add(DuelApp.label(moveKeys, 13, DuelApp.MUTED));
         controls.add(DuelApp.label(dropKeys, 13, DuelApp.MUTED));
+        controls.add(notice);
         add(controls, BorderLayout.SOUTH);
     }
 
@@ -41,9 +49,13 @@ final class PlayerPanel extends JPanel {
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(DuelApp.PANEL);
         sidebar.setBorder(BorderFactory.createEmptyBorder(12, 10, 12, 10));
-        sidebar.setPreferredSize(new Dimension(106, 0));
+        sidebar.setPreferredSize(new Dimension(140, 0));
         sidebar.add(score);
         sidebar.add(lines);
+        sidebar.add(level);
+        sidebar.add(incoming);
+        sidebar.add(attack);
+        sidebar.add(combo);
         sidebar.add(Box.createVerticalStrut(15));
         sidebar.add(DuelApp.label("Hold", 15, DuelApp.TEXT));
         sidebar.add(hold);
@@ -60,7 +72,7 @@ final class PlayerPanel extends JPanel {
 
     void start(Game game) {
         this.game = game;
-        refresh();
+        refresh(0);
     }
 
     void clear() {
@@ -74,14 +86,23 @@ final class PlayerPanel extends JPanel {
     void play(Consumer<Game> action) {
         if (isPlaying()) {
             action.accept(game);
-            refresh();
+            refresh(0);
         }
     }
 
-    private void refresh() {
+    void setPaused(boolean paused) { this.paused = paused; board.repaint(); }
+    void refresh(int pending) {
+        if (game == null) return;
+        this.pending = pending;
+        level.setText("Level " + game.level() + " · " + game.gravityDelay() + "ms");
+        incoming.setText("Incoming  " + pending);
+        attack.setText("Sent " + game.sent() + " | Blocked " + game.cancelled());
+        combo.setText("Combo " + game.combo());
+        notice.setText(game.notice().isEmpty() ? " " : game.notice());
         score.setText("Score  " + game.score());
         lines.setText("Lines  " + game.clearedRows());
         status.setText(game.isOver() ? "Game over" : "Playing");
+        hold.setBorder(BorderFactory.createLineBorder(game.holdAvailable() ? DuelApp.ACCENT : DuelApp.PANEL));
         hold.showPiece(game.heldPiece());
         int index = 0;
         for (Piece piece : game.nextPieces()) {
@@ -92,7 +113,7 @@ final class PlayerPanel extends JPanel {
 
     private final class BoardView extends JPanel {
         private static final long serialVersionUID = 1L;
-        private static final int CELL = 22;
+        private static final int CELL = 21;
 
         BoardView() {
             setBackground(DuelApp.BACKGROUND);
@@ -114,6 +135,18 @@ final class PlayerPanel extends JPanel {
                     }
                 }
             }
+            if (pending > 0) {
+                graphics.setColor(DuelApp.GOLD);
+                int height = Math.min(Board.HEIGHT, pending) * CELL;
+                graphics.fillRect(0, Board.HEIGHT * CELL - height, 3, height);
+            }
+            if (paused) {
+                graphics.setColor(new Color(0, 0, 0, 165));
+                graphics.fillRect(0, 0, getWidth(), getHeight());
+                graphics.setColor(DuelApp.TEXT);
+                graphics.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 22));
+                graphics.drawString("PAUSED", (getWidth() - 92) / 2, getHeight() / 2);
+            }
         }
     }
 
@@ -126,7 +159,7 @@ final class PlayerPanel extends JPanel {
         PiecePreview(String name) {
             this.name = name;
             setBackground(DuelApp.BACKGROUND);
-            Dimension size = new Dimension(86, 48);
+            Dimension size = new Dimension(116, 43);
             setPreferredSize(size);
             setMaximumSize(size);
             setAlignmentX(LEFT_ALIGNMENT);

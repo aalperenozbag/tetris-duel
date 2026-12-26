@@ -1,30 +1,10 @@
 package duel;
 
-import java.awt.BorderLayout;
-import java.awt.CardLayout;
-import java.awt.Color;
-import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.Insets;
-import java.awt.event.ActionEvent;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
+import java.awt.*;
+import java.awt.event.*;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
-import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.JButton;
-import javax.swing.JComponent;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
-import javax.swing.Timer;
+import javax.swing.*;
 
 public final class DuelApp {
     static final Color BACKGROUND = new Color(0x121827);
@@ -32,258 +12,234 @@ public final class DuelApp {
     static final Color TEXT = new Color(0xF5F7FC);
     static final Color MUTED = new Color(0xBEC9DD);
     static final Color ACCENT = new Color(0x72E2CA);
-
-    private static final String MENU = "menu";
-    private static final String PLAY = "play";
-    private static final int GRAVITY_DELAY_MS = 650;
-
+    static final Color GOLD = new Color(0xF5D46B);
+    private static final int STEP = 20;
     private final CardLayout layout = new CardLayout();
     private final JPanel cards = new JPanel(layout);
-    private final PlayerPanel playerOne = new PlayerPanel("Player 1",
-            "A / D Move   W Rotate   S Soft drop", "F Hard drop   Q Hold");
-    private final PlayerPanel playerTwo = new PlayerPanel("Player 2",
-            "Left / Right Move   Up Rotate   Down Soft drop", "Enter Hard drop   Shift Hold");
+    private final PlayerPanel playerOne = new PlayerPanel("PLAYER 1",
+            "A / D Move  ·  W Rotate  ·  S Drop", "F Hard drop  ·  Q Hold");
+    private final PlayerPanel playerTwo = new PlayerPanel("PLAYER 2",
+            "← / → Move  ·  ↑ Rotate  ·  ↓ Drop", "Enter Hard drop  ·  Shift Hold");
     private final List<HeldKey> keys = new ArrayList<>();
-    private final Timer gravity = new Timer(GRAVITY_DELAY_MS, event -> tick());
-    private final JLabel roundStatus = label("Round 1", 16, TEXT);
+    private final Timer clock = new Timer(STEP, e -> tick());
+    private final JLabel roundStatus = label("", 17, TEXT);
+    private final JLabel resultStatus = label("", 20, GOLD);
     private final JButton nextRound = button("Next round", this::startNextRound);
+    private final JButton pause = button("Pause", this::togglePause);
     private DuelMatch match;
+    private Game solo;
+    private GameMode mode;
+    private boolean paused;
 
     private void show() {
-        cards.add(menu(), MENU);
-        cards.add(playScreen(), PLAY);
-
+        cards.add(menu(), "menu");
+        cards.add(playScreen(), "play");
         JFrame frame = new JFrame("Tetris Duel");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setContentPane(cards);
         frame.addWindowFocusListener(new WindowAdapter() {
-            @Override
-            public void windowLostFocus(WindowEvent event) {
-                releaseKeys();
-            }
+            @Override public void windowLostFocus(WindowEvent event) { releaseKeys(); }
         });
         frame.pack();
         frame.setResizable(false);
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
     }
-
     private JPanel menu() {
-        JPanel menu = new JPanel(new BorderLayout());
+        JPanel menu = new JPanel(new GridBagLayout());
         menu.setBackground(BACKGROUND);
-
-        Box content = Box.createVerticalBox();
-        JLabel title = label("Tetris Duel", 48, TEXT);
-        title.setAlignmentX(JComponent.CENTER_ALIGNMENT);
-        content.add(Box.createVerticalGlue());
+        JPanel content = new JPanel();
+        content.setOpaque(false);
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
+        JLabel title = label("Tetris Duel", 46, TEXT);
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
         content.add(title);
+        JLabel subtitle = label("Choose your challenge", 17, MUTED);
+        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        content.add(subtitle);
         content.add(Box.createVerticalStrut(24));
-
-        Box buttons = Box.createHorizontalBox();
-        buttons.add(button("Two players", () -> startGame(true)));
-        buttons.add(Box.createHorizontalStrut(10));
-        buttons.add(button("One player", () -> startGame(false)));
-        content.add(buttons);
-        content.add(Box.createVerticalGlue());
-        menu.add(content, BorderLayout.CENTER);
+        addMode(content, GameMode.CLASSIC, "Play side by side · speed increases every 10 lines");
+        addMode(content, GameMode.BATTLE, "Clear multiple rows to send obstacles · defend by clearing");
+        addMode(content, GameMode.MASTER, "Faster play · combos · first to two wins in up to three rounds");
+        addMode(content, GameMode.SOLO, "Practice your moves without an opponent");
+        menu.add(content);
         return menu;
     }
-
+    private void addMode(JPanel content, GameMode gameMode, String description) {
+        JButton choice = button(gameMode.title, () -> startGame(gameMode));
+        choice.setAlignmentX(Component.CENTER_ALIGNMENT);
+        choice.setMaximumSize(new Dimension(360, 36));
+        content.add(choice);
+        JLabel caption = label(description, 13, MUTED);
+        caption.setAlignmentX(Component.CENTER_ALIGNMENT);
+        content.add(Box.createVerticalStrut(4));
+        content.add(caption);
+        content.add(Box.createVerticalStrut(14));
+    }
     private JPanel playScreen() {
-        JPanel play = new JPanel(new BorderLayout(0, 12));
+        JPanel play = new JPanel(new BorderLayout(0, 9));
         play.setBackground(BACKGROUND);
-        play.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        play.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        JPanel header = new JPanel(new GridLayout(2, 1, 0, 4));
+        header.setOpaque(false);
         roundStatus.setHorizontalAlignment(JLabel.CENTER);
-        play.add(roundStatus, BorderLayout.NORTH);
-
-        JPanel boards = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
+        resultStatus.setHorizontalAlignment(JLabel.CENTER);
+        header.add(roundStatus);
+        header.add(resultStatus);
+        play.add(header, BorderLayout.NORTH);
+        JPanel boards = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
         boards.setOpaque(false);
         boards.add(playerOne);
         boards.add(playerTwo);
         play.add(boards, BorderLayout.CENTER);
-
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         actions.setOpaque(false);
-        actions.add(nextRound);
-        actions.add(button("Restart", () -> startGame(match != null)));
+        actions.add(nextRound); actions.add(pause);
+        actions.add(button("Restart", () -> { if (mode != null) startGame(mode); }));
         actions.add(button("Menu", this::returnToMenu));
-        actions.add(label("Esc  Main menu", 13, MUTED));
+        actions.add(label("P Pause  ·  Esc Menu", 12, MUTED));
         play.add(actions, BorderLayout.SOUTH);
-
-        bind(play, KeyEvent.VK_A, true, () -> play(playerOne, game -> game.move(-1)));
-        bind(play, KeyEvent.VK_D, true, () -> play(playerOne, game -> game.move(1)));
-        bind(play, KeyEvent.VK_W, false, () -> play(playerOne, Game::rotate));
-        bind(play, KeyEvent.VK_S, true, () -> play(playerOne, Game::fall));
-        bind(play, KeyEvent.VK_F, false, () -> play(playerOne, Game::hardDrop));
-        bind(play, KeyEvent.VK_Q, false, () -> play(playerOne, Game::hold));
-
-        bind(play, KeyEvent.VK_LEFT, true, () -> play(playerTwo, game -> game.move(-1)));
-        bind(play, KeyEvent.VK_RIGHT, true, () -> play(playerTwo, game -> game.move(1)));
-        bind(play, KeyEvent.VK_UP, false, () -> play(playerTwo, Game::rotate));
-        bind(play, KeyEvent.VK_DOWN, true, () -> play(playerTwo, Game::fall));
-        bind(play, KeyEvent.VK_ENTER, false, () -> play(playerTwo, Game::hardDrop));
-        bind(play, KeyEvent.VK_SHIFT, false, () -> play(playerTwo, Game::hold));
-
-        bind(play, KeyEvent.VK_ESCAPE, false, this::returnToMenu);
+        bind(play, KeyEvent.VK_A, true, () -> act(1, g -> g.move(-1)));
+        bind(play, KeyEvent.VK_D, true, () -> act(1, g -> g.move(1)));
+        bind(play, KeyEvent.VK_W, false, () -> act(1, Game::rotate));
+        bind(play, KeyEvent.VK_S, true, () -> act(1, Game::fall));
+        bind(play, KeyEvent.VK_F, false, () -> act(1, Game::hardDrop));
+        bind(play, KeyEvent.VK_Q, false, () -> act(1, Game::hold));
+        bind(play, KeyEvent.VK_LEFT, true, () -> act(2, g -> g.move(-1)));
+        bind(play, KeyEvent.VK_RIGHT, true, () -> act(2, g -> g.move(1)));
+        bind(play, KeyEvent.VK_UP, false, () -> act(2, Game::rotate));
+        bind(play, KeyEvent.VK_DOWN, true, () -> act(2, Game::fall));
+        bind(play, KeyEvent.VK_ENTER, false, () -> act(2, Game::hardDrop));
+        bind(play, KeyEvent.VK_SHIFT, false, () -> act(2, Game::hold));
+        immediate(play, KeyEvent.VK_P, this::togglePause);
+        immediate(play, KeyEvent.VK_ESCAPE, this::returnToMenu);
         return play;
     }
-
-    private void startGame(boolean twoPlayers) {
-        releaseKeys();
-        match = twoPlayers ? new DuelMatch() : null;
-        playerTwo.setVisible(twoPlayers);
-        if (twoPlayers) {
-            showRound();
-        } else {
-            playerOne.start(new Game());
-            playerTwo.clear();
-            roundStatus.setVisible(false);
-            nextRound.setVisible(false);
-        }
-
-        layout.show(cards, PLAY);
-        gravity.restart();
+    private void startGame(GameMode selected) {
+        clock.stop(); releaseKeys(); paused = false; mode = selected;
+        playerTwo.setVisible(selected != GameMode.SOLO);
+        solo = selected == GameMode.SOLO ? new Game() : null;
+        match = selected == GameMode.SOLO ? null : new DuelMatch(selected);
+        playerOne.start(match == null ? solo : match.first());
+        if (match != null) playerTwo.start(match.second()); else playerTwo.clear();
+        layout.show(cards, "play");
+        refresh();
+        clock.start();
     }
-
     private void startNextRound() {
-        if (match != null && match.result() != DuelMatch.Result.PLAYING) {
-            releaseKeys();
-            match.nextRound();
-            showRound();
-            gravity.restart();
-        }
+        if (match == null || match.matchOver() || match.result() == DuelMatch.Result.PLAYING) return;
+        releaseKeys(); match.nextRound(); paused = false;
+        playerOne.start(match.first()); playerTwo.start(match.second());
+        refresh(); clock.start();
     }
-
-    private void showRound() {
-        playerOne.start(match.first());
-        playerTwo.start(match.second());
-        updateRoundStatus();
-        roundStatus.setVisible(true);
+    private boolean playing() {
+        return mode != null && (match != null ? match.result() == DuelMatch.Result.PLAYING
+                : solo != null && !solo.isOver());
     }
-
-    private void updateRoundStatus() {
-        String result = switch (match.result()) {
-            case PLAYING -> "";
-            case PLAYER_ONE -> "   |   Player 1 wins";
-            case PLAYER_TWO -> "   |   Player 2 wins";
-            case DRAW -> "   |   Draw";
-        };
-        roundStatus.setText("Round " + match.round() + "   |   Wins (P1–P2) "
-                + match.firstWins() + "–" + match.secondWins() + result);
-        nextRound.setVisible(match.result() != DuelMatch.Result.PLAYING);
+    private void act(int player, java.util.function.Consumer<Game> action) {
+        if (!playing() || paused) return;
+        Game game = match == null ? (player == 1 ? solo : null) : (player == 1 ? match.first() : match.second());
+        if (game != null) action.accept(game);
     }
-
-    private void play(PlayerPanel player, Consumer<Game> action) {
-        if (match == null || match.result() == DuelMatch.Result.PLAYING) {
-            player.play(action);
-            checkRound();
-        }
-    }
-
     private void tick() {
-        playerOne.play(Game::fall);
-        playerTwo.play(Game::fall);
-        checkRound();
-    }
-
-    private void checkRound() {
-        if (match != null) {
-            match.checkRound();
-            if (match.result() != DuelMatch.Result.PLAYING) {
-                gravity.stop();
-                releaseKeys();
-                updateRoundStatus();
-            }
-        } else if (!playerOne.isPlaying()) {
-            gravity.stop();
-            releaseKeys();
+        if (!playing() || paused) return;
+        // Poll both players' queued inputs in one shared EDT tick.
+        for (HeldKey key : keys) key.advance();
+        if (match != null) match.advance(STEP);
+        else {
+            solo.advance(STEP);
+            if (solo.locked()) solo.finishLock();
         }
+        if (!playing()) {
+            clock.stop(); releaseKeys();
+        }
+        refresh();
     }
-
+    private void refresh() {
+        playerOne.refresh(match == null ? 0 : match.pendingFirst());
+        if (match != null) playerTwo.refresh(match.pendingSecond());
+        String header = mode.title;
+        String result = paused ? "PAUSED" : " ";
+        if (match != null) {
+            header += "    |    Round " + match.round() + (mode == GameMode.MASTER ? " / 3" : "")
+                    + "    |    Wins " + match.firstWins() + " – " + match.secondWins();
+            if (match.result() != DuelMatch.Result.PLAYING) {
+                result = "Round: " + resultText(match.result());
+                if (match.matchOver()) result = "MATCH OVER  ·  " + resultText(match.matchResult());
+            }
+        } else if (solo.isOver()) result = "GAME OVER  ·  Score " + solo.score();
+        roundStatus.setText(header); resultStatus.setText(result);
+        nextRound.setVisible(match != null && match.result() != DuelMatch.Result.PLAYING && !match.matchOver());
+        pause.setEnabled(playing()); pause.setText(paused ? "Resume" : "Pause");
+        playerOne.setPaused(paused); playerTwo.setPaused(paused);
+    }
+    private static String resultText(DuelMatch.Result result) {
+        return switch (result) {
+            case PLAYER_ONE -> "Player 1 wins"; case PLAYER_TWO -> "Player 2 wins";
+            case DRAW -> "Draw"; default -> "";
+        };
+    }
+    private void togglePause() {
+        if (!playing()) return;
+        paused = !paused; releaseKeys();
+        if (paused) clock.stop(); else clock.start();
+        refresh();
+    }
     private void returnToMenu() {
-        gravity.stop();
-        releaseKeys();
-        playerOne.clear();
-        playerTwo.clear();
-        match = null;
-        layout.show(cards, MENU);
+        clock.stop(); releaseKeys();
+        playerOne.clear(); playerTwo.clear(); match = null; solo = null; mode = null;
+        layout.show(cards, "menu");
     }
-
     private void bind(JComponent screen, int key, boolean repeat, Runnable action) {
         HeldKey control = new HeldKey(action, repeat);
         keys.add(control);
-        // Shift can be held while the other player presses a key.
-        for (int modifiers : new int[]{0, InputEvent.SHIFT_DOWN_MASK}) {
-            addBinding(screen, KeyStroke.getKeyStroke(key, modifiers, false), control::press);
-            addBinding(screen, KeyStroke.getKeyStroke(key, modifiers, true), control::release);
+        for (int mods : new int[]{0, InputEvent.SHIFT_DOWN_MASK}) {
+            addBinding(screen, KeyStroke.getKeyStroke(key, mods, false), () -> {
+                if (!paused && playing()) control.press();
+            });
+            addBinding(screen, KeyStroke.getKeyStroke(key, mods, true), control::release);
         }
     }
-
+    private void immediate(JComponent screen, int key, Runnable action) {
+        // Run on release to avoid OS key-repeat toggling pause repeatedly.
+        for (int mods : new int[]{0, InputEvent.SHIFT_DOWN_MASK}) {
+            addBinding(screen, KeyStroke.getKeyStroke(key, mods, true), action);
+        }
+    }
     private static void addBinding(JComponent screen, KeyStroke key, Runnable action) {
         screen.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(key, key);
         screen.getActionMap().put(key, new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent event) {
-                action.run();
-            }
+            @Override public void actionPerformed(ActionEvent event) { action.run(); }
         });
     }
-
-    private void releaseKeys() {
-        for (HeldKey key : keys) {
-            key.release();
-        }
-    }
-
+    private void releaseKeys() { for (HeldKey key : keys) key.reset(); }
     static JLabel label(String text, int size, Color color) {
         JLabel label = new JLabel(text);
-        label.setForeground(color);
-        label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
+        label.setForeground(color); label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
         return label;
     }
-
     private static JButton button(String text, Runnable action) {
         JButton button = new JButton(text);
-        button.setBackground(ACCENT);
-        button.setForeground(BACKGROUND);
+        button.setBackground(ACCENT); button.setForeground(BACKGROUND);
         button.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-        button.setMargin(new Insets(8, 12, 8, 12));
-        button.addActionListener(event -> action.run());
+        button.setMargin(new Insets(7, 14, 7, 14));
+        button.setFocusable(false);
+        button.addActionListener(e -> action.run());
         return button;
     }
-
     private static final class HeldKey {
-        private final Runnable action;
-        private final Timer repeat;
-        private boolean pressed;
-
-        HeldKey(Runnable action, boolean repeats) {
-            this.action = action;
-            repeat = repeats ? new Timer(65, event -> action.run()) : null;
-            if (repeat != null) {
-                repeat.setInitialDelay(150);
-            }
-        }
-
-        void press() {
-            if (!pressed) {
-                pressed = true;
-                action.run();
-                if (pressed && repeat != null) {
-                    repeat.start();
-                }
-            }
-        }
-
-        void release() {
-            pressed = false;
-            if (repeat != null) {
-                repeat.stop();
-            }
+        final Runnable action;
+        final boolean repeats;
+        boolean pressed, queued;
+        int remaining;
+        HeldKey(Runnable action, boolean repeats) { this.action = action; this.repeats = repeats; }
+        void press() { if (!pressed) { pressed = true; queued = true; remaining = 150; } }
+        void release() { pressed = false; }
+        void reset() { pressed = queued = false; remaining = 0; }
+        void advance() {
+            if (queued) { queued = false; action.run(); return; }
+            if (pressed && repeats && (remaining -= STEP) <= 0) { action.run(); remaining += 65; }
         }
     }
-
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new DuelApp().show());
-    }
+    public static void main(String[] args) { SwingUtilities.invokeLater(() -> new DuelApp().show()); }
 }
