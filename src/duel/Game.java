@@ -10,7 +10,7 @@ final class Game {
     static final int PREVIEW_COUNT = 3;
 
     private static final int[] CLEAR_POINTS = {0, 100, 300, 500, 800};
-    private static final Piece[] PIECES = Piece.values();
+    private static final Piece[] PIECES = Piece.playable();
 
     private final Supplier<Piece> nextPiece;
     private final Deque<Piece> upcoming = new ArrayDeque<>();

@@ -9,7 +9,12 @@ enum Piece {
     O(0xF5D46B, "##", "##"),
     S(0xA9E477, ".##", "##.", "..."),
     T(0xC499FF, ".#.", "###", "..."),
-    Z(0xFF829A, "##.", ".##", "...");
+    Z(0xFF829A, "##.", ".##", "..."),
+    GARBAGE(0x78879B, "#");
+
+    static Piece[] playable() {
+        return new Piece[]{I, J, L, O, S, T, Z};
+    }
 
     private static final int ROTATION_COUNT = 4;
 
