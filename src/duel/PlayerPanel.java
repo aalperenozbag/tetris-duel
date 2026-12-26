@@ -75,6 +75,10 @@ final class PlayerPanel extends JPanel {
 
     void start(Game game) {
         this.game = game;
+        incoming.setVisible(game.mode().attacks);
+        attack.setVisible(game.mode().attacks);
+        combo.setVisible(game.mode().combo);
+        level.setVisible(game.mode() != GameMode.BATTLE);
         overlay = "";
         refresh(0);
     }
@@ -110,6 +114,7 @@ final class PlayerPanel extends JPanel {
         this.pending = pending;
         level.setText("Level  " + game.level());
         incoming.setText("Incoming  " + pending);
+        incoming.setForeground(pending > 0 ? DuelApp.GOLD : DuelApp.MUTED);
         attack.setText("Sent " + game.sent() + " | Blocked " + game.cancelled());
         combo.setText("Combo  " + game.combo() + (game.combo() >= 2 ? "  +1" : ""));
         notice.setText(game.notice().isEmpty() ? " " : game.notice());
