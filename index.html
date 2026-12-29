@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tetris Duel</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+</head>
+<body>
+    <main>
+        <section id="menu" class="page">
+            <div class="mark" aria-hidden="true">
+                <canvas width="80" height="80" data-piece="S"></canvas>
+                <span>VS</span>
+                <canvas width="80" height="80" data-piece="Z"></canvas>
+            </div>
+            <h1>Tetris Duel</h1>
+            <p>Two players · One keyboard</p>
+            <button id="play">Play</button>
+            <button id="helpButton" class="secondary">How to play</button>
+        </section>
+        <section id="modes" class="page" hidden>
+            <h2>Choose a mode</h2>
+            <button data-mode="easy">Easy <small>No attacks. Speed increases every 10 lines.</small></button>
+            <button data-mode="battle">Battle <small>Send gray rows and block incoming attacks.</small></button>
+            <button data-mode="master">Master Battle <small>Faster drops, combo attacks. First to two wins.</small></button>
+            <button class="secondary back">Back</button>
+        </section>
+        <section id="help" class="page" hidden>
+            <h2>How to play</h2>
+            <table>
+                <thead><tr><th>Action</th><th>Player 1</th><th>Player 2</th></tr></thead>
+                <tbody>
+                    <tr><td>Move</td><td>A / D</td><td>← / →</td></tr>
+                    <tr><td>Rotate</td><td>W</td><td>↑</td></tr>
+                    <tr><td>Soft drop</td><td>S</td><td>↓</td></tr>
+                    <tr><td>Hard drop</td><td>F</td><td>Enter</td></tr>
+                    <tr><td>Hold</td><td>Q</td><td>Shift</td></tr>
+                </tbody>
+            </table>
+            <p>Fill a row to clear it. The outline shows where the piece will land. Hold lets you store or swap a piece once per drop.</p>
+            <p>In Battle and Master Battle, clearing 2, 3 or 4 lines sends 1, 2 or 4 gray rows. Your attack cancels incoming rows first. Master Battle adds a bonus for consecutive clears.</p>
+            <p>Run out of space and you lose the round. Press P to pause or Esc to return to the menu.</p>
+            <button class="secondary back">Back</button>
+        </section>
+        <section id="game" hidden>
+            <h2 id="round"></h2>
+            <p id="status" role="status"></p>
+            <div id="boards"></div>
+            <div class="actions">
+                <button id="start">Start round</button>
+                <button id="pause">Pause</button>
+                <button id="next">Next round</button>
+                <button id="restart" class="secondary">Restart</button>
+                <button id="menuButton" class="secondary">Menu</button>
+            </div>
+        </section>
+    </main>
+    <template id="player">
+        <article>
+            <h3></h3>
+            <div class="panel">
+                <canvas class="board" width="210" height="420"></canvas>
+                <aside>
+                    <strong class="score"></strong>
+                    <span class="lines"></span>
+                    <span class="level"></span>
+                    <b>Hold</b>
+                    <canvas class="hold" width="108" height="42"></canvas>
+                    <b>Next</b>
+                    <canvas class="preview" width="108" height="42"></canvas>
+                    <canvas class="preview" width="108" height="42"></canvas>
+                    <canvas class="preview" width="108" height="42"></canvas>
+                    <span class="incoming"></span>
+                    <span class="attack"></span>
+                    <span class="combo"></span>
+                </aside>
+            </div>
+            <div class="notice"></div>
+            <div class="keys"></div>
+        </article>
+    </template>
+</body>
+</html>
