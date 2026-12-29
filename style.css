@@ -75,6 +75,10 @@ aside b { margin-top: 4px; }
 .incoming, .notice { color: #f5d46b; font-weight: bold; }
 .notice { min-height: 22px; margin-top: 5px; }
 .keys { font-size: 13px; color: #bec9dd; white-space: pre-line; }
+.movement { display: flex; justify-content: center; gap: 6px; margin-bottom: 4px; }
+.movement button { padding: 3px 10px; font-size: 14px; color: #72e2ca; background: #29364c; }
+.movement button.pressed, .movement button:active { color: #121827; background: #72e2ca; }
+.movement button:disabled { cursor: default; opacity: .65; }
 .actions { margin-top: 16px; flex-wrap: wrap; }
 @media (max-width: 700px) {
     main { padding: 8px; }

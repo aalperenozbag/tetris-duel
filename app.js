@@ -37,7 +37,7 @@ function preview(canvas, name, color = colors[name]) {
 
 preview(document.querySelector('[data-piece="S"]'), "S", "#72e2ca");
 preview(document.querySelector('[data-piece="Z"]'), "Z", "#91b4ff");
-const panels = ["A / D Move · W Rotate · S Drop\nF Hard drop · Q Hold",
+const panels = ["W Rotate · F Hard drop · Q Hold",
     "← / → Move · ↑ Rotate · ↓ Drop\nEnter Hard drop · Shift Hold"].map((controls, i) => {
     const panel = byId("player").content.firstElementChild.cloneNode(true);
     panel.querySelector("h3").textContent = "Player " + (i + 1);
@@ -46,6 +46,32 @@ const panels = ["A / D Move · W Rotate · S Drop\nF Hard drop · Q Hold",
     byId("boards").append(panel);
     return panel;
 });
+
+const movement = document.createElement("div");
+movement.className = "movement";
+panels[0].querySelector(".keys").before(movement);
+const movementButtons = {};
+for (const [code, label] of [["KeyA", "A ←"], ["KeyS", "S ↓"], ["KeyD", "D →"]]) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.type = "button";
+    button.onclick = () => {
+        if (state !== "playing") return;
+        byId("game").focus({ preventScroll: true });
+        moveFirstPlayer(code);
+    };
+    movementButtons[code] = button;
+    movement.append(button);
+}
+
+function moveFirstPlayer(code) {
+    match.players[0].act(keys[code][1]);
+    const button = movementButtons[code];
+    button.classList.add("pressed");
+    clearTimeout(button.highlight);
+    button.highlight = setTimeout(() => button.classList.remove("pressed"), 180);
+    render();
+}
 
 function paintBoard(canvas, player, message) {
     const ctx = canvas.getContext("2d");
@@ -136,6 +162,10 @@ function changeState(next) {
     byId("pause").textContent = state === "paused" ? "Resume" : "Pause";
     byId("next").hidden = state !== "ended" || match.finished;
     byId("restart").textContent = match.finished ? "Play again" : "Restart";
+    for (const button of Object.values(movementButtons)) {
+        button.disabled = state !== "playing";
+        button.classList.remove("pressed");
+    }
     render();
     if (state === "playing") {
         byId("game").focus({ preventScroll: true });
@@ -179,10 +209,14 @@ byId("next").onclick = () => {
 };
 
 function keyCode(event) {
+    const letter = event.key?.toUpperCase();
+    if (letter === "A" || letter === "D" || letter === "S") return "Key" + letter;
     if (keys[event.code] || event.code === "KeyP" || event.code === "Escape") {
         return event.code;
     }
-    // Some browsers report the letter without a physical key code.
+    // Older keyboards and embedded browsers can omit both key and code.
+    const legacy = { 65: "KeyA", 68: "KeyD", 83: "KeyS" };
+    if (legacy[event.keyCode]) return legacy[event.keyCode];
     if (/^[a-z]$/i.test(event.key)) return "Key" + event.key.toUpperCase();
     return event.key;
 }
@@ -196,14 +230,18 @@ window.addEventListener("keydown", event => {
         byId("pause").click();
     } else if (state === "playing" && keys[code]) {
         event.preventDefault();
-        if (event.repeat) return;
+        if (event.repeat && held.has(code)) return;
         const [index, action] = keys[code];
-        commands.push([index, action]);
+        if (movementButtons[code]) {
+            moveFirstPlayer(code);
+        } else if (!event.repeat) {
+            commands.push([index, action]);
+        }
         if (["left", "right", "down"].includes(action)) {
             held.set(code, { index, action, remaining: 150 });
         }
     }
-});
+}, true);
 window.addEventListener("keyup", event => held.delete(keyCode(event)));
 window.addEventListener("blur", () => {
     if (state === "playing") changeState("paused");
