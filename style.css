@@ -52,7 +52,7 @@ th, td { padding: 4px; }
 th:nth-child(2), article:first-child h3 { color: #72e2ca; }
 th:nth-child(3), article:last-child h3 { color: #91b4ff; }
 #help p { text-align: left; font-size: 14px; }
-#game { text-align: center; width: min(100%, 760px); }
+#game { text-align: center; width: min(100%, 760px); outline: none; }
 #status { color: #f5d46b; min-height: 26px; margin: 2px 0 8px; font-weight: bold; }
 #boards { gap: 24px; align-items: start; }
 article { width: 350px; min-width: 0; }

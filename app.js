@@ -138,7 +138,7 @@ function changeState(next) {
     byId("restart").textContent = match.finished ? "Play again" : "Restart";
     render();
     if (state === "playing") {
-        document.activeElement.blur();
+        byId("game").focus({ preventScroll: true });
         timer = setInterval(tick, 20);
     }
 }
@@ -178,23 +178,33 @@ byId("next").onclick = () => {
     changeState("ready");
 };
 
+function keyCode(event) {
+    if (keys[event.code] || event.code === "KeyP" || event.code === "Escape") {
+        return event.code;
+    }
+    // Some browsers report the letter without a physical key code.
+    if (/^[a-z]$/i.test(event.key)) return "Key" + event.key.toUpperCase();
+    return event.key;
+}
+
 window.addEventListener("keydown", event => {
     if (!match || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.code === "Escape") {
+    const code = keyCode(event);
+    if (code === "Escape") {
         changeState("menu");
-    } else if (event.code === "KeyP" && !event.repeat && !byId("pause").hidden) {
+    } else if (code === "KeyP" && !event.repeat && !byId("pause").hidden) {
         byId("pause").click();
-    } else if (state === "playing" && keys[event.code]) {
+    } else if (state === "playing" && keys[code]) {
         event.preventDefault();
         if (event.repeat) return;
-        const [index, action] = keys[event.code];
+        const [index, action] = keys[code];
         commands.push([index, action]);
         if (["left", "right", "down"].includes(action)) {
-            held.set(event.code, { index, action, remaining: 150 });
+            held.set(code, { index, action, remaining: 150 });
         }
     }
 });
-window.addEventListener("keyup", event => held.delete(event.code));
+window.addEventListener("keyup", event => held.delete(keyCode(event)));
 window.addEventListener("blur", () => {
     if (state === "playing") changeState("paused");
 });
